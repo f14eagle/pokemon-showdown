@@ -1056,6 +1056,7 @@ export class Pokemon {
 
 	getDynamaxRequest(skipChecks?: boolean) {
 		// {gigantamax?: string, maxMoves: {[k: string]: string} | null}[]
+		if (this.terastallized) return;
 		if (!skipChecks) {
 			if (!this.side.canDynamaxNow()) return;
 			if (
@@ -1150,7 +1151,7 @@ export class Pokemon {
 
 			if (this.getDynamaxRequest()) data.canDynamax = true;
 			if (data.canDynamax || this.volatiles['dynamax']) data.maxMoves = this.getDynamaxRequest(true);
-			if (this.canTerastallize) data.canTerastallize = this.canTerastallize;
+			if (this.canTerastallize && !this.volatiles['dynamax']) data.canTerastallize = this.canTerastallize;
 		}
 
 		return data;

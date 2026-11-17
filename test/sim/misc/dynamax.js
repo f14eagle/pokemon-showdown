@@ -10,6 +10,108 @@ describe("Dynamax", () => {
 		battle.destroy();
 	});
 
+	it('should allow Dynamax in Gen 9 National Dex formats that enable it', () => {
+		battle = common.gen(9).createBattle({ formatid: 'gen9nationaldexag@@@!teampreview' }, [[
+			{ species: 'Mew', moves: ['splash'], teraType: 'Water' },
+		], [
+			{ species: 'Mew', moves: ['splash'] },
+		]]);
+
+		const request = battle.p1.pokemon[0].getMoveRequestData();
+		assert(request.canDynamax, 'Gen 9 National Dex AG should allow Dynamax');
+		assert(request.maxMoves, 'Gen 9 National Dex AG should provide Max Moves');
+		battle.makeChoices('move splash dynamax', 'move splash');
+		assert(battle.p1.active[0].volatiles['dynamax'], 'Mew should be Dynamaxed');
+	});
+
+	it('should allow Dynamax in the Gen 9 National Dex Doubles format', () => {
+		battle = common.gen(9).createBattle({ formatid: 'gen9nationaldexdoubles@@@!teampreview' }, [[
+			{ species: 'Mew', moves: ['splash'] },
+			{ species: 'Mew', moves: ['splash'] },
+		], [
+			{ species: 'Mew', moves: ['splash'] },
+			{ species: 'Mew', moves: ['splash'] },
+		]]);
+
+		assert(battle.p1.pokemon[0].getMoveRequestData().canDynamax,
+			'Gen 9 National Dex Doubles should allow Dynamax');
+	});
+
+	it('should only allow Terastallization after Dynamax ends', () => {
+		battle = common.gen(9).createBattle({ formatid: 'gen9nationaldexag@@@!teampreview' }, [[
+			{ species: 'Mew', moves: ['splash'], teraType: 'Water' },
+		], [
+			{ species: 'Mew', moves: ['splash'] },
+		]]);
+
+		battle.makeChoices('move splash dynamax', 'move splash');
+		assert(!battle.p1.active[0].getMoveRequestData().canTerastallize,
+			'A Dynamaxed Pokemon should not be able to Terastallize');
+
+		for (let turn = 0; turn < 4 && battle.p1.active[0].volatiles['dynamax']; turn++) {
+			battle.makeChoices('move splash', 'move splash');
+		}
+		assert.false(battle.p1.active[0].volatiles['dynamax'], 'Dynamax should end after three turns');
+		assert(battle.p1.active[0].getMoveRequestData().canTerastallize,
+			'A Pokemon should be able to Terastallize after Dynamax ends');
+		battle.makeChoices('move splash terastallize', 'move splash');
+		assert.equal(battle.p1.active[0].terastallized, 'Water');
+	});
+
+	it('should allow an un-Terastallized revived Pokemon to Dynamax', () => {
+		battle = common.gen(9).createBattle({ formatid: 'gen9nationaldexag@@@!teampreview' }, [[
+			{ species: 'Mew', moves: ['memento'], teraType: 'Water' },
+			{ species: 'Pawmot', moves: ['revivalblessing'] },
+		], [
+			{ species: 'Mew', moves: ['splash'] },
+		]]);
+
+		battle.makeChoices('move memento terastallize', 'move splash');
+		assert.false(battle.p1.pokemon[0].terastallized, 'Fainting should clear the Terastallized state');
+		battle.makeChoices('switch pawmot', '');
+		battle.makeChoices('move revivalblessing', 'auto');
+		battle.makeChoices('switch mew', '');
+		battle.makeChoices('switch mew', 'auto');
+
+		const revivedMew = battle.p1.active[0];
+		assert(!revivedMew.terastallized, 'Revived Mew should be in its ordinary form');
+		assert(!revivedMew.getMoveRequestData().canTerastallize,
+			'The side should not regain its Terastallization after a revival');
+		assert(revivedMew.getMoveRequestData().canDynamax,
+			'The revived Mew should be able to Dynamax if the side has not used it');
+		battle.makeChoices('move memento dynamax', 'move splash');
+		assert(revivedMew.volatiles['dynamax'], 'Revived Mew should be Dynamaxed');
+	});
+
+	it('should not enable Dynamax in Gen 9 formats without the Dynamax rule', () => {
+		battle = common.gen(9).createBattle({ formatid: 'gen9customgame@@@!teampreview' }, [[
+			{ species: 'Mew', moves: ['watergun'] },
+		], [
+			{ species: 'Mew', moves: ['splash'] },
+		]]);
+
+		assert.equal(battle.p1.pokemon[0].getMoveRequestData().canDynamax, undefined);
+	});
+
+	it('should keep the Mega Stone and Z-Crystal Dynamax restrictions in Gen 9', () => {
+		battle = common.gen(9).createBattle({ formatid: 'gen9nationaldexag@@@!teampreview' }, [[
+			{ species: 'Charizard', item: 'charizarditex', moves: ['flamethrower'] },
+		], [
+			{ species: 'Mew', moves: ['splash'] },
+		]]);
+		assert(battle.p1.pokemon[0].getMoveRequestData().canMegaEvo);
+		assert.equal(battle.p1.pokemon[0].getMoveRequestData().canDynamax, undefined);
+
+		battle.destroy();
+		battle = common.gen(9).createBattle({ formatid: 'gen9nationaldexag@@@!teampreview' }, [[
+			{ species: 'Mew', item: 'firiumz', moves: ['flamethrower'] },
+		], [
+			{ species: 'Mew', moves: ['splash'] },
+		]]);
+		assert(battle.p1.pokemon[0].getMoveRequestData().canZMove);
+		assert.equal(battle.p1.pokemon[0].getMoveRequestData().canDynamax, undefined);
+	});
+
 	it('Max Move effects should not be suppressed by Sheer Force', () => {
 		battle = common.gen(8).createBattle([[
 			{ species: 'Braviary', ability: 'sheerforce', moves: ['heatwave', 'facade', 'superpower'] },

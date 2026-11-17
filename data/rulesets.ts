@@ -1592,6 +1592,11 @@ export const Rulesets: import('../sim/dex-formats').FormatDataTable = {
 			}
 		},
 	},
+	dynamaxallowed: {
+		effectType: 'Rule',
+		name: 'Dynamax Allowed',
+		desc: "Allows Pok&eacute;mon to Dynamax in this format",
+	},
 	dynamaxclause: {
 		effectType: 'Rule',
 		name: 'Dynamax Clause',
